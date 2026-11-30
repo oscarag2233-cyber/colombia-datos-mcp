@@ -4,11 +4,13 @@ Sirve para cualquier entidad que publique en el portal, en particular las Superi
 y Comercio (SIC), Financiera (SFC) y Nacional de Salud (Supersalud), cuyos conjuntos no se conocían al
 construir la primera versión.
 
-Estado de verificación (2026-11-30). La estructura de la respuesta del catálogo
-(`https://api.us.socrata.com/api/catalog/v1`) se implementó según la documentación pública de Socrata y
-NO se ha probado en vivo desde el entorno de desarrollo (el sandbox bloquea datos.gov.co). Las
-herramientas marcan `verified_endpoint = false` hasta correr `python scripts/capturar_superintendencias.py`
-o `prueba_en_vivo.py` en un equipo con acceso. El lector se limita a campos presentes; no completa ausentes.
+Estado de verificación (2026-11-30). El catálogo (`https://api.us.socrata.com/api/catalog/v1`) y la consulta
+por ID se probaron en vivo ese día desde el equipo del usuario (extensión instalada en Claude Desktop): el
+catálogo devolvió conjuntos de las tres Superintendencias y la consulta con `select`, `where` y `orden`
+respondió filas reales. El lector se limita a campos presentes; no completa ausentes.
+Limitación observada: el nombre de la entidad solo actúa como texto de búsqueda, de modo que aparecen
+conjuntos de otras entidades. Por eso cada resultado trae `coincidencia_entidad` y se ordena primero lo que
+publica la entidad pedida (solo dentro de la página devuelta).
 
 Aviso de datos personales. Un conjunto abierto puede contener datos personales (Ley 1581 de 2012; verificar
 texto y vigencia en SUIN-Juriscol antes de citar). La herramienta no los filtra, porque no puede
@@ -37,9 +39,19 @@ ENTIDADES = {
     "supersalud": "Superintendencia Nacional de Salud",
 }
 
+# Claves con las que cada entidad aparece como propietario o atribución en el catálogo (observado 2026-11-30).
+CLAVES_ENTIDAD = {
+    "Superintendencia de Industria y Comercio": ("sic", "superindustria", "superintendencia de industria y comercio"),
+    "Superintendencia Financiera de Colombia": (
+        "sfc", "superfinanciera", "superintendencia financiera de colombia", "superintendencia financiera",
+    ),
+    "Superintendencia Nacional de Salud": ("supersalud", "superintendencia nacional de salud"),
+}
+
 NOTA_CATALOGO = (
-    "Catálogo de Socrata no probado en vivo desde el entorno de desarrollo; el nombre de la entidad se usa "
-    "como texto de búsqueda, no como filtro exacto. Revise `atribucion` y `propietario` de cada resultado."
+    "Catálogo de Socrata probado en vivo el 2026-11-30. El nombre de la entidad se usa como texto de búsqueda, "
+    "no como filtro exacto, y `total` cuenta coincidencias de texto, no los conjuntos de la entidad. Revise "
+    "`coincidencia_entidad`, `atribucion` y `propietario` de cada resultado."
 )
 NOTA_CONSULTA = (
     "Consulta genérica a un conjunto abierto; las columnas no se validan de antemano (use secop_describir_dataset "
@@ -49,6 +61,23 @@ NOTA_CONSULTA = (
 
 def _sin_tildes(texto: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn")
+
+
+def _coincide(texto: str | None, claves: tuple[str, ...]) -> bool:
+    if not texto:
+        return False
+    t = _sin_tildes(texto.lower())
+    return any(re.search(rf"(?<![a-z0-9]){re.escape(_sin_tildes(c))}(?![a-z0-9])", t) for c in claves)
+
+
+def _coincidencia(registro: dict, nombre: str) -> str:
+    """«propietario», «atribucion» o «ninguna», según dónde aparezca la entidad pedida."""
+    claves = CLAVES_ENTIDAD.get(nombre) or (nombre.lower(),)
+    if _coincide(registro.get("propietario"), claves):
+        return "propietario"
+    if _coincide(registro.get("atribucion"), claves):
+        return "atribucion"
+    return "ninguna"
 
 
 def nombre_entidad(entidad: str) -> str:
@@ -76,8 +105,14 @@ def _registro_catalogo(item: dict) -> dict:
     }
 
 
-async def catalogo_buscar(entidad: str = "", texto: str = "", limite: int = 10, pagina: int = 1) -> dict:
-    """Busca conjuntos de datos en el catálogo de datos.gov.co por entidad y/o texto libre."""
+async def catalogo_buscar(
+    entidad: str = "", texto: str = "", limite: int = 10, pagina: int = 1, solo_coincidentes: bool = False
+) -> dict:
+    """Busca conjuntos de datos en el catálogo de datos.gov.co por entidad y/o texto libre.
+
+    Si se indica entidad, ordena primero (dentro de la página) los conjuntos cuyo propietario es esa entidad
+    y luego aquellos cuya atribución la menciona; con `solo_coincidentes` descarta los demás.
+    """
     nombre = nombre_entidad(entidad) if entidad else ""
     consulta = " ".join(p for p in (nombre, texto.strip()) if p)
     if not consulta:
@@ -96,14 +131,28 @@ async def catalogo_buscar(entidad: str = "", texto: str = "", limite: int = 10, 
         r.raise_for_status()
         data = r.json()
     registros = [_registro_catalogo(i) for i in data.get("results") or []]
+    notas = [NOTA_CATALOGO]
+    if nombre:
+        for r in registros:
+            r["coincidencia_entidad"] = _coincidencia(r, nombre)
+        orden = {"propietario": 0, "atribucion": 1, "ninguna": 2}
+        registros.sort(key=lambda r: orden[r["coincidencia_entidad"]])  # estable: respeta el orden de relevancia
+        if solo_coincidentes:
+            antes = len(registros)
+            registros = [r for r in registros if r["coincidencia_entidad"] != "ninguna"]
+            notas.append(f"Con solo_coincidentes se descartaron {antes - len(registros)} de {antes} resultados de la página.")
+        else:
+            notas.append("Resultados ordenados dentro de la página: primero los que publica la entidad pedida.")
+    if not registros:
+        notas.append("Sin conjuntos para esa búsqueda.")
     return envelope(
         source="datos.gov.co (catálogo Socrata)",
         dataset="catalog/v1",
         url=config.SOCRATA_CATALOG_URL,
         results=registros,
         total=data.get("resultSetSize", len(registros)),
-        verified=False,
-        notes=[NOTA_CATALOGO] + ([] if registros else ["Sin conjuntos para esa búsqueda."]),
+        verified=True,
+        notes=notas,
     )
 
 
@@ -149,6 +198,6 @@ async def consultar(
         dataset=ds,
         url=socrata.resource_url(ds),
         results=filas,
-        verified=False,
+        verified=True,
         notes=[NOTA_CONSULTA],
     )

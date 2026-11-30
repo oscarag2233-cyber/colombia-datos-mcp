@@ -33,7 +33,7 @@ Estado: **Listo** (código y pruebas), **Parcial** (código, falta configuració
 | Sanciones | OFAC (SDN y alias); sanciones SECOP; Procuraduría | Listo (OFAC) | OFAC con archivos públicos y cribado difuso. Sanciones SECOP: dataset por ubicar. Procuraduría: fase 2 sujeta al análisis de 3. |
 | Vehículos | RUNT | Excluido | Exige placa y documento del propietario; datos personales. |
 | Contratación pública | SECOP II en datos.gov.co (contratos y procesos) | Listo | Columnas verificadas contra el esquema vivo y filtros de texto, fechas y procesos probados en vivo (29-oct-2026). |
-| Superintendencias (SIC, Superfinanciera, Supersalud) | Datos abiertos en datos.gov.co; estados y relatorías en los portales de cada entidad | Parcial | `datos_gov_catalogo` y `datos_gov_consultar` (por probar en vivo). Los lectores de estados y relatorías esperan la captura de la estructura real; ver `docs/SUPERINTENDENCIAS.md`. |
+| Superintendencias (SIC, Superfinanciera, Supersalud) | Datos abiertos en datos.gov.co; estados y relatorías en los portales de cada entidad | Parcial | `datos_gov_catalogo` y `datos_gov_consultar` (probados en vivo el 30-nov-2026). Los lectores de estados y relatorías esperan la captura de la estructura real; ver `docs/SUPERINTENDENCIAS.md`. |
 | Valores | Superfinanciera / SIMEV | Fase 2 | Ubicar datasets en datos.gov.co con `datos_gov_catalogo`. |
 | Gravámenes | Registro de garantías mobiliarias; limitaciones en RUNT | Fase 2 | Por investigar si existe acceso abierto; RUNT queda excluido por 3. |
 | Leyes | SUIN-Juriscol, Secretaría del Senado, Diario Oficial | Fase 2 | Cargadores hacia el índice local, con control de vigencia y modificaciones. |

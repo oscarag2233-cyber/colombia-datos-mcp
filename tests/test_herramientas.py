@@ -115,15 +115,53 @@ async def test_secop_buscar_contratos(red_simulada):
         {"texto": "vigilancia", "nit_entidad": "891.480.030-2", "departamento": "Risaralda", "desde": "2026-01-01", "pagina": 2, "limite": 5},
     )
     assert r["results"] == [fila] and r["total"] == 1
-    assert r["verified_endpoint"] is False and r["dataset"] == "jbjy-vk9h"
+    assert r["verified_endpoint"] is True and r["dataset"] == "jbjy-vk9h"
     (req,) = recibidas
     assert req.method == "GET" and req.url.host == "www.datos.gov.co"
     assert req.url.path == "/resource/jbjy-vk9h.json"
     p = req.url.params
     assert p["$q"] == "vigilancia" and p["$limit"] == "5" and p["$offset"] == "5"
+    assert p["$order"] == "fecha_de_firma DESC"
+    assert "$select" in p and "fecha_de_firma" in p["$select"] and "urlproceso" in p["$select"]
     assert "nit_entidad = 8914800302" in p["$where"]
     assert "upper(departamento) = 'RISARALDA'" in p["$where"]
     assert "fecha_de_firma >= '2026-01-01T00:00:00'" in p["$where"]
+
+
+async def test_secop_excluye_contratos_sin_firma_por_defecto_y_permite_incluirlos(red_simulada):
+    recibidas = red_simulada(lambda req: httpx.Response(200, json=[]))
+    r = await llamar("secop_buscar_contratos", {"texto": "x"})
+    assert "fecha_de_firma IS NOT NULL" in recibidas[0].url.params["$where"]
+    assert any("incluir_sin_firma" in n for n in r["notes"])
+    await llamar("secop_buscar_contratos", {"texto": "x", "incluir_sin_firma": True})
+    assert "$where" not in recibidas[1].url.params
+    await llamar("secop_buscar_contratos", {"desde": "2026-01-01"})  # el rango de fechas ya excluye vacíos
+    assert "IS NOT NULL" not in recibidas[2].url.params["$where"]
+
+
+async def test_secop_campos_completos_no_envia_select(red_simulada):
+    recibidas = red_simulada(lambda req: httpx.Response(200, json=[]))
+    await llamar("secop_buscar_contratos", {"campos_completos": True})
+    assert "$select" not in recibidas[0].url.params
+
+
+async def test_secop_omite_documentos_de_personas_naturales_y_cuentas(red_simulada):
+    filas = [
+        {"tipodocproveedor": "Cédula de Ciudadanía", "documento_proveedor": "21248619", "proveedor_adjudicado": "A"},
+        {"tipodocproveedor": "NIT", "documento_proveedor": "900218431", "proveedor_adjudicado": "B SAS"},
+        {"tipodocproveedor": "Cédula de Ciudadanía", "documento_proveedor": "No definido"},
+        {"n_mero_de_cuenta": "123456", "identificaci_n_representante_legal": "No definido", "n_mero_de_documento_supervisor": "98765"},
+    ]
+    red_simulada(lambda req: httpx.Response(200, json=filas))
+    r = await llamar("secop_buscar_contratos", {"campos_completos": True})
+    a, b, c, d = r["results"]
+    assert a["documento_proveedor"] == "[omitido: dato personal]" and a["proveedor_adjudicado"] == "A"
+    assert b["documento_proveedor"] == "900218431"  # NIT de persona jurídica se conserva
+    assert c["documento_proveedor"] == "No definido"  # sin dato, no hay nada que omitir
+    assert d["n_mero_de_cuenta"] == "[omitido: dato personal]"
+    assert d["identificaci_n_representante_legal"] == "No definido"
+    assert d["n_mero_de_documento_supervisor"] == "[omitido: dato personal]"
+    assert any("Ley 1581" in n for n in r["notes"])
 
 
 async def test_secop_buscar_contratos_devuelve_error_si_falla_la_fuente(red_simulada):
@@ -188,13 +226,55 @@ async def test_datos_gov_catalogo_resuelve_alias_y_normaliza(red_simulada):
     assert p["domains"] == "www.datos.gov.co" and p["only"] == "dataset"
     assert p["q"] == "Superintendencia Financiera de Colombia quejas"
     assert p["limit"] == "5" and p["offset"] == "5"
-    assert r["total"] == 2 and r["verified_endpoint"] is False
+    assert r["total"] == 2 and r["verified_endpoint"] is True
     primero, segundo = r["results"]
+    assert primero["coincidencia_entidad"] == "propietario" and segundo["coincidencia_entidad"] == "ninguna"
     assert primero["id"] == "abcd-1234" and primero["propietario"] == "Superfinanciera"
     assert primero["descripcion"].endswith("…") and len(primero["descripcion"]) == 301
     assert primero["columnas"] == ["entidad", "total_quejas"]
     assert segundo["url"] == "https://www.datos.gov.co/d/efgh-5678"  # sin permalink se arma desde el ID
     assert any("no como filtro exacto" in n for n in r["notes"])
+
+
+CATALOGO_MEZCLADO = {
+    "resultSetSize": 3,
+    "results": [
+        {"resource": {"id": "aaaa-0001", "name": "De otra entidad", "attribution": "Instituto Nacional de Vigilancia"},
+         "owner": {"display_name": "Invima"}},
+        {"resource": {"id": "aaaa-0002", "name": "Atribuido a la SIC", "attribution": "Superintendencia de Industria y Comercio - SIC"},
+         "owner": {"display_name": "EquidadARL"}},
+        {"resource": {"id": "aaaa-0003", "name": "Publicado por la SIC", "attribution": "Superintendencia de Industria y Comercio"},
+         "owner": {"display_name": "SIC"}},
+    ],
+}
+
+
+async def test_datos_gov_catalogo_prioriza_lo_que_publica_la_entidad(red_simulada):
+    red_simulada(lambda req: httpx.Response(200, json=CATALOGO_MEZCLADO))
+    r = await llamar("datos_gov_catalogo", {"entidad": "sic"})
+    assert [x["id"] for x in r["results"]] == ["aaaa-0003", "aaaa-0002", "aaaa-0001"]
+    assert [x["coincidencia_entidad"] for x in r["results"]] == ["propietario", "atribucion", "ninguna"]
+    assert r["total"] == 3
+
+
+async def test_datos_gov_catalogo_solo_coincidentes_descarta_el_resto(red_simulada):
+    red_simulada(lambda req: httpx.Response(200, json=CATALOGO_MEZCLADO))
+    r = await llamar("datos_gov_catalogo", {"entidad": "sic", "solo_coincidentes": True})
+    assert [x["id"] for x in r["results"]] == ["aaaa-0003", "aaaa-0002"]
+    assert any("descartaron 1 de 3" in n for n in r["notes"])
+
+
+async def test_datos_gov_catalogo_sic_no_coincide_con_palabras_que_la_contienen(red_simulada):
+    datos = {"resultSetSize": 1, "results": [{"resource": {"id": "bbbb-0001", "name": "x", "attribution": "Música clásica"}, "owner": {"display_name": "Basic Corp"}}]}
+    red_simulada(lambda req: httpx.Response(200, json=datos))
+    r = await llamar("datos_gov_catalogo", {"entidad": "sic"})
+    assert r["results"][0]["coincidencia_entidad"] == "ninguna"
+
+
+async def test_datos_gov_catalogo_sin_entidad_no_agrega_coincidencia(red_simulada):
+    red_simulada(lambda req: httpx.Response(200, json=CATALOGO))
+    r = await llamar("datos_gov_catalogo", {"texto": "quejas"})
+    assert all("coincidencia_entidad" not in x for x in r["results"])
 
 
 async def test_datos_gov_catalogo_exige_entidad_o_texto():
@@ -221,7 +301,7 @@ async def test_datos_gov_consultar(red_simulada):
         "datos_gov_consultar",
         {"dataset": "abcd-1234", "where": "total_quejas > 5", "select": "entidad", "orden": "entidad", "limite": 500, "pagina": 3},
     )
-    assert r["results"] == [fila] and r["dataset"] == "abcd-1234" and r["verified_endpoint"] is False
+    assert r["results"] == [fila] and r["dataset"] == "abcd-1234" and r["verified_endpoint"] is True
     (req,) = recibidas
     assert req.url.path == "/resource/abcd-1234.json"
     p = req.url.params
