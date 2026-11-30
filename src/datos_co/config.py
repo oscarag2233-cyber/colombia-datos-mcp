@@ -10,6 +10,8 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 SOCRATA_DOMAIN = os.getenv("SOCRATA_DOMAIN", "www.datos.gov.co")
 SOCRATA_APP_TOKEN = os.getenv("SOCRATA_APP_TOKEN", "")  # opcional, sube el límite de peticiones
+# API de descubrimiento (catálogo) de Socrata; sirve a todos los portales Socrata, filtrada por dominio.
+SOCRATA_CATALOG_URL = os.getenv("SOCRATA_CATALOG_URL", "https://api.us.socrata.com/api/catalog/v1")
 
 HTTP_TIMEOUT = float(os.getenv("DATOS_CO_HTTP_TIMEOUT", "30"))
 USER_AGENT = os.getenv("DATOS_CO_USER_AGENT", "colombia-datos-mcp/0.1 (legal research; owner contact)")

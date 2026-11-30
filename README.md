@@ -10,14 +10,17 @@ Borrador técnico sujeto a revisión del abogado responsable. Arquitectura y alc
 |---|---|---|
 | `secop_buscar_contratos` | SECOP II, datos.gov.co | Columnas verificadas; filtros por probar en vivo |
 | `secop_buscar_procesos` | SECOP II, datos.gov.co | Ídem |
-| `secop_describir_dataset` | Metadatos de datos.gov.co | Para validar columnas |
+| `secop_describir_dataset` | Metadatos de datos.gov.co (acepta cualquier ID Socrata) | Para validar columnas |
+| `datos_gov_catalogo` | Catálogo de datos.gov.co (alias `sic`, `superfinanciera`, `supersalud`) | Por probar en vivo |
+| `datos_gov_consultar` | Cualquier conjunto de datos.gov.co por ID (`xxxx-xxxx`) | Por probar en vivo |
 | `sanciones_ofac_cribar` | OFAC (SDN y alias) | Probado con datos sintéticos |
 | `empresas_buscar` | Extracto abierto RUES (`c82u-588k`) | Columnas verificadas; consulta por probar en vivo |
 | `procesos_consultar_radicado` | Rama Judicial | Listo (endpoint verificado el 2026-10-29) |
 | `procesos_actuaciones` | Rama Judicial | Listo (endpoint verificado el 2026-10-29) |
 | `jurisprudencia_buscar_local` | Índice local SQLite | Requiere ingesta propia |
+| `indice_local_estado` | Índice local SQLite | Cantidad de documentos por tipo |
 
-Todas son de solo lectura.
+Todas son de solo lectura. Los procesos de las Superintendencias de Industria y Comercio, Financiera y de Salud tienen alcance parcial; ver [docs/SUPERINTENDENCIAS.md](docs/SUPERINTENDENCIAS.md).
 
 ## Instalación
 

@@ -9,3 +9,4 @@ __pycache__/
 data/*.sqlite
 data/ofac_*.csv
 dist/
+data/capturas/
