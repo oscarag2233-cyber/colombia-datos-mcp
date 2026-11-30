@@ -1,4 +1,4 @@
-"""Pruebas de las 9 herramientas MCP, invocadas por su nombre a través del cliente en memoria.
+"""Pruebas de las 11 herramientas MCP, invocadas por su nombre a través del cliente en memoria.
 
 Ninguna prueba sale a la red: toda petición de httpx se atiende con httpx.MockTransport y cualquier
 URL no prevista hace fallar la prueba. El índice local y la caché de OFAC se redirigen a tmp_path.
@@ -17,6 +17,8 @@ EXTERNAS = {
     "secop_buscar_contratos",
     "secop_buscar_procesos",
     "secop_describir_dataset",
+    "datos_gov_catalogo",
+    "datos_gov_consultar",
     "sanciones_ofac_cribar",
     "empresas_buscar",
     "procesos_consultar_radicado",
@@ -86,7 +88,7 @@ async def llamar(nombre: str, argumentos: dict | None = None) -> dict:
 # ---------------------------------------------------------------- anotaciones
 
 
-async def test_las_9_herramientas_declaran_las_cuatro_pistas_como_booleanos():
+async def test_las_11_herramientas_declaran_las_cuatro_pistas_como_booleanos():
     async with Client(mcp) as cliente:
         herramientas = {h.name: h for h in await cliente.list_tools()}
     assert set(herramientas) == EXTERNAS | LOCALES
@@ -152,6 +154,97 @@ async def test_secop_describir_dataset(red_simulada):
     assert recibidas[0].url.path == "/api/views/jbjy-vk9h.json"
     assert r["results"]["columns"] == [{"field": "nit_entidad", "label": "Nit Entidad", "type": "number"}]
     assert r["as_of"] == "1761696000"
+
+
+# ------------------------------------------------- datos abiertos (Superintendencias)
+
+CATALOGO = {
+    "resultSetSize": 2,
+    "results": [
+        {
+            "resource": {
+                "id": "abcd-1234",
+                "name": "Quejas por entidad vigilada",
+                "description": "x" * 400,
+                "attribution": "Superintendencia Financiera de Colombia",
+                "data_updated_at": "2026-10-01T00:00:00.000Z",
+                "columns_field_name": ["entidad", "total_quejas"],
+            },
+            "classification": {"domain_category": "Economía y Finanzas"},
+            "owner": {"display_name": "Superfinanciera"},
+            "permalink": "https://www.datos.gov.co/d/abcd-1234",
+        },
+        {"resource": {"id": "efgh-5678", "name": "Sin permalink"}},
+    ],
+}
+
+
+async def test_datos_gov_catalogo_resuelve_alias_y_normaliza(red_simulada):
+    recibidas = red_simulada(lambda req: httpx.Response(200, json=CATALOGO))
+    r = await llamar("datos_gov_catalogo", {"entidad": "SFC", "texto": "quejas", "limite": 5, "pagina": 2})
+    (req,) = recibidas
+    assert req.method == "GET" and req.url.host == "api.us.socrata.com"
+    p = req.url.params
+    assert p["domains"] == "www.datos.gov.co" and p["only"] == "dataset"
+    assert p["q"] == "Superintendencia Financiera de Colombia quejas"
+    assert p["limit"] == "5" and p["offset"] == "5"
+    assert r["total"] == 2 and r["verified_endpoint"] is False
+    primero, segundo = r["results"]
+    assert primero["id"] == "abcd-1234" and primero["propietario"] == "Superfinanciera"
+    assert primero["descripcion"].endswith("…") and len(primero["descripcion"]) == 301
+    assert primero["columnas"] == ["entidad", "total_quejas"]
+    assert segundo["url"] == "https://www.datos.gov.co/d/efgh-5678"  # sin permalink se arma desde el ID
+    assert any("no como filtro exacto" in n for n in r["notes"])
+
+
+async def test_datos_gov_catalogo_exige_entidad_o_texto():
+    r = await llamar("datos_gov_catalogo", {})  # sin red
+    assert r == {"source": "datos.gov.co (catálogo)", "error": "Indique una entidad o un texto de búsqueda."}
+
+
+async def test_datos_gov_catalogo_sin_resultados(red_simulada):
+    red_simulada(lambda req: httpx.Response(200, json={"results": [], "resultSetSize": 0}))
+    r = await llamar("datos_gov_catalogo", {"entidad": "supersalud"})
+    assert r["results"] == [] and "Sin conjuntos para esa búsqueda." in r["notes"]
+
+
+async def test_datos_gov_catalogo_devuelve_error_si_falla_la_fuente(red_simulada):
+    red_simulada(lambda req: httpx.Response(503))
+    r = await llamar("datos_gov_catalogo", {"entidad": "sic"})
+    assert r["source"] == "datos.gov.co (catálogo)" and "error" in r and "hint" in r
+
+
+async def test_datos_gov_consultar(red_simulada):
+    fila = {"entidad": "BANCO X", "total_quejas": "10"}
+    recibidas = red_simulada(lambda req: httpx.Response(200, json=[fila]))
+    r = await llamar(
+        "datos_gov_consultar",
+        {"dataset": "abcd-1234", "where": "total_quejas > 5", "select": "entidad", "orden": "entidad", "limite": 500, "pagina": 3},
+    )
+    assert r["results"] == [fila] and r["dataset"] == "abcd-1234" and r["verified_endpoint"] is False
+    (req,) = recibidas
+    assert req.url.path == "/resource/abcd-1234.json"
+    p = req.url.params
+    assert p["$where"] == "total_quejas > 5" and p["$select"] == "entidad" and p["$order"] == "entidad"
+    assert p["$limit"] == "100" and p["$offset"] == "200"  # límite acotado a 100
+    assert any("Ley 1581" in n for n in r["notes"])
+
+
+async def test_datos_gov_consultar_acepta_clave_configurada(red_simulada):
+    recibidas = red_simulada(lambda req: httpx.Response(200, json=[]))
+    await llamar("datos_gov_consultar", {"dataset": "secop2_contratos"})
+    assert recibidas[0].url.path == "/resource/jbjy-vk9h.json"
+
+
+@pytest.mark.parametrize("dataset", ["", "abc", "ABCD-1234", "abcd-1234/../x", "abcd_1234"])
+async def test_datos_gov_consultar_rechaza_id_invalido(dataset):
+    r = await llamar("datos_gov_consultar", {"dataset": dataset})  # sin red
+    assert "xxxx-xxxx" in r["error"] and "datos_gov_catalogo" in r["hint"]
+
+
+async def test_datos_gov_consultar_rechaza_expresiones_demasiado_largas():
+    r = await llamar("datos_gov_consultar", {"dataset": "abcd-1234", "where": "a" * 501})  # sin red
+    assert r["error"] == "`where` supera 500 caracteres."
 
 
 # ----------------------------------------------------------------------- OFAC

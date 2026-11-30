@@ -8,7 +8,7 @@ import asyncio
 import json
 import os
 
-from datos_co.sources import ofac, rama_judicial, rues, secop
+from datos_co.sources import datos_abiertos, ofac, rama_judicial, rues, secop
 
 
 async def paso(nombre, coro, resumen):
@@ -77,6 +77,16 @@ async def main():
         )
     else:
         print("\n(Rama Judicial omitida: defina RADICADO_PRUEBA con un radicado público de 23 dígitos.)")
+    await paso(
+        "datos.gov.co: catálogo de la Superintendencia Financiera",
+        datos_abiertos.catalogo_buscar(entidad="superfinanciera", limite=5),
+        lambda r: "; ".join(f"{x['id']} {x['nombre']}" for x in r["results"]) or "sin conjuntos",
+    )
+    await paso(
+        "datos.gov.co: consulta genérica (SECOP II procesos, 2 filas)",
+        datos_abiertos.consultar("secop2_procesos", limite=2),
+        lambda r: f"{len(r['results'])} filas. Campos: {sorted(r['results'][0])[:6] if r['results'] else 'sin resultados'}",
+    )
     await paso(
         "OFAC: cribado (descarga archivos, puede tardar)",
         ofac.screen("Aerocaribbean Airlines", umbral=85, limite=3),

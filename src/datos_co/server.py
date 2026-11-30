@@ -10,7 +10,7 @@ from fastmcp import FastMCP
 
 from . import store
 from .envelope import envelope, error
-from .sources import ofac, rama_judicial, rues, secop
+from .sources import datos_abiertos, ofac, rama_judicial, rues, secop
 
 mcp = FastMCP(
     "colombia-datos",
@@ -62,6 +62,28 @@ async def secop_describir_dataset(dataset: str = "secop2_contratos") -> dict:
         return await secop.describir(dataset)
     except Exception as e:  # noqa: BLE001
         return error("datos.gov.co", str(e))
+
+
+@mcp.tool(annotations=RO)
+async def datos_gov_catalogo(entidad: str = "", texto: str = "", limite: int = 10, pagina: int = 1) -> dict:
+    """Busca conjuntos de datos abiertos en datos.gov.co por entidad (alias: sic, superfinanciera, supersalud) o texto."""
+    try:
+        return await datos_abiertos.catalogo_buscar(entidad, texto, limite, pagina)
+    except Exception as e:  # noqa: BLE001
+        return error("datos.gov.co (catálogo)", str(e), hint="El catálogo puede estar fuera de línea o haber cambiado.")
+
+
+@mcp.tool(annotations=RO)
+async def datos_gov_consultar(
+    dataset: str, where: str = "", q: str = "", select: str = "", orden: str = "", limite: int = 20, pagina: int = 1
+) -> dict:
+    """Consulta un conjunto de datos.gov.co por su ID (formato xxxx-xxxx) con filtros SoQL opcionales."""
+    try:
+        return await datos_abiertos.consultar(dataset, where, q, select, orden, limite, pagina)
+    except Exception as e:  # noqa: BLE001
+        return error(
+            "datos.gov.co", str(e), hint="Valide el ID con datos_gov_catalogo y las columnas con secop_describir_dataset."
+        )
 
 
 @mcp.tool(annotations=RO)
