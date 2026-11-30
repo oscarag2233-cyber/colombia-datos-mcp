@@ -1,0 +1,16 @@
+.git/
+.github/
+.venv/
+.venv.nosync/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+docs/
+scripts/
+data/
+dist/
+prueba_en_vivo.py
+.env
+.env.example
+*.mcpb

@@ -1,0 +1,96 @@
+{
+  "manifest_version": "0.4",
+  "name": "colombia-datos-mcp",
+  "display_name": "Datos públicos de Colombia",
+  "version": "0.1.0",
+  "description": "Contratación pública (SECOP II), empresas (RUES), sanciones (OFAC), procesos de la Rama Judicial y datos abiertos de las Superintendencias, con fuente y fecha de consulta en cada respuesta.",
+  "long_description": "Servidor MCP de solo lectura con datos públicos de Colombia. Cada respuesta indica la fuente, la URL, la fecha de consulta y si el endpoint está verificado. Se ejecuta en su equipo; las consultas se envían directamente a las fuentes públicas y no pasan por un servidor del proyecto. No es una fuente oficial ni está afiliado a ninguna entidad pública; contraste siempre con la fuente oficial. Borrador técnico sujeto a verificación y revisión final por el abogado responsable.",
+  "author": {
+    "name": "oscarag2233-cyber",
+    "url": "https://github.com/oscarag2233-cyber"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oscarag2233-cyber/colombia-datos-mcp.git"
+  },
+  "homepage": "https://github.com/oscarag2233-cyber/colombia-datos-mcp",
+  "documentation": "https://github.com/oscarag2233-cyber/colombia-datos-mcp#readme",
+  "support": "https://github.com/oscarag2233-cyber/colombia-datos-mcp/issues",
+  "license": "MIT",
+  "keywords": [
+    "colombia",
+    "legal",
+    "secop",
+    "rues",
+    "ofac",
+    "rama judicial",
+    "superintendencias",
+    "datos abiertos"
+  ],
+  "server": {
+    "type": "uv",
+    "entry_point": "mcpb_entry.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${__dirname}",
+        "mcpb_entry.py"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "secop_buscar_contratos",
+      "description": "Busca contratos de SECOP II por texto, entidad, fechas y valor."
+    },
+    {
+      "name": "secop_buscar_procesos",
+      "description": "Busca procesos de contratación de SECOP II."
+    },
+    {
+      "name": "secop_describir_dataset",
+      "description": "Describe columnas y metadatos de un conjunto de datos.gov.co."
+    },
+    {
+      "name": "datos_gov_catalogo",
+      "description": "Busca conjuntos de datos abiertos en datos.gov.co (SIC, Superfinanciera, Supersalud y otras entidades)."
+    },
+    {
+      "name": "datos_gov_consultar",
+      "description": "Consulta un conjunto de datos.gov.co por su ID con filtros opcionales."
+    },
+    {
+      "name": "sanciones_ofac_cribar",
+      "description": "Criba un nombre contra las listas OFAC (SDN y alias); una coincidencia es un indicio, no una determinación."
+    },
+    {
+      "name": "empresas_buscar",
+      "description": "Busca empresas en el extracto abierto del RUES por NIT o nombre."
+    },
+    {
+      "name": "procesos_consultar_radicado",
+      "description": "Consulta un proceso judicial por radicado en la Consulta Nacional Unificada de la Rama Judicial."
+    },
+    {
+      "name": "procesos_actuaciones",
+      "description": "Lista las actuaciones de un proceso de la Rama Judicial."
+    },
+    {
+      "name": "jurisprudencia_buscar_local",
+      "description": "Busca en el índice local de jurisprudencia y normas cargado por el usuario."
+    },
+    {
+      "name": "indice_local_estado",
+      "description": "Informa cuántos documentos hay en el índice local, por tipo."
+    }
+  ],
+  "tools_generated": false,
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32"
+    ]
+  }
+}
