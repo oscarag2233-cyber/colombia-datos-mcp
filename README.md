@@ -74,6 +74,8 @@ colombia-datos-mcp --http --host 127.0.0.1 --port 8000
 
 El modo HTTP no incluye autenticación. No lo exponga a internet sin añadir autenticación y límites de uso.
 
+**Servidor alojado por URL (modo `alojado`).** Con `DATOS_CO_MODO=alojado` y `--http`, el servidor aplica un límite de uso por IP, no registra las consultas, expone `/health` y excluye las herramientas del índice local (nueve herramientas). Incluye un `Dockerfile`. Diseño, riesgos y borrador de aviso de privacidad en [docs/ALOJADO.md](docs/ALOJADO.md). Aún no está desplegado.
+
 ## Índice local de jurisprudencia y normas
 
 ```bash

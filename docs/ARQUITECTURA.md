@@ -81,6 +81,7 @@ Principios de diseño:
 - **Claude Desktop o Claude Code (local):** transporte stdio, sin red expuesta.
 - **Conectores remotos (Claude y ChatGPT):** requieren servir el MCP por HTTPS en una URL pública y, por seguridad, autenticación (token o OAuth). Los requisitos y planes que habilitan conectores personalizados cambian; confirme en la documentación vigente de cada plataforma.
 - **Costo.** Las fuentes son gratuitas, pero el servidor remoto tiene costo de infraestructura y mantenimiento.
+- **Modo alojado.** Diseño y riesgos del servidor por URL en `docs/ALOJADO.md` (30-nov-2026).
 
 ## Referencias
 

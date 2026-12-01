@@ -486,3 +486,13 @@ async def test_indice_local_estado():
     assert await llamar("indice_local_estado") == {"documentos": 0, "por_tipo": {}}  # sin red
     _cargar_documento()
     assert await llamar("indice_local_estado") == {"documentos": 1, "por_tipo": {"sentencia": 1}}
+
+
+async def test_secop_describir_dataset_rechaza_id_invalido():
+    r = await llamar("secop_describir_dataset", {"dataset": "../../etc"})
+    assert "error" in r and "xxxx-xxxx" in r["error"]
+
+
+async def test_ofac_rechaza_nombres_vacios_o_demasiado_largos():
+    assert "error" in await llamar("sanciones_ofac_cribar", {"nombre": "  "})
+    assert "error" in await llamar("sanciones_ofac_cribar", {"nombre": "a" * 201})

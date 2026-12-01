@@ -14,8 +14,12 @@ Los nombres se centralizan en COLS; `secop_describir_dataset` permite revalidarl
 
 from __future__ import annotations
 
+import re
+
 from .. import config, socrata
-from ..envelope import envelope
+from ..envelope import envelope, error
+
+ID_RE = re.compile(r"^[a-z0-9]{4}-[a-z0-9]{4}$")
 
 COLS = {
     "nit_entidad": "nit_entidad",
@@ -156,7 +160,9 @@ async def buscar_procesos(texto: str = "", nit_entidad: str = "", limite: int = 
 
 
 async def describir(dataset_key: str = "secop2_contratos") -> dict:
-    ds = config.DATASETS.get(dataset_key) or dataset_key
+    ds = (config.DATASETS.get(dataset_key) or dataset_key).strip()
+    if not ID_RE.match(ds):
+        return error("datos.gov.co (metadatos)", "ID de conjunto inválido; debe tener el formato xxxx-xxxx.")
     meta = await socrata.describe(ds)
     return envelope(
         source="datos.gov.co (metadatos)", dataset=ds, url=meta["url"], results=meta, as_of=str(meta.get("rowsUpdatedAt"))

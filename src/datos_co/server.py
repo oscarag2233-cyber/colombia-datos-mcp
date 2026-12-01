@@ -8,7 +8,7 @@ import os
 
 from fastmcp import FastMCP
 
-from . import store
+from . import alojado, store
 from .envelope import envelope, error
 from .sources import datos_abiertos, ofac, rama_judicial, rues, secop
 
@@ -154,13 +154,37 @@ def indice_local_estado() -> dict:
     return store.estadisticas()
 
 
+def configurar_alojado() -> None:
+    """Ajustes del modo alojado: sin herramientas de índice local y con comprobación de salud."""
+    from starlette.responses import JSONResponse
+
+    mcp.disable(names=set(alojado.HERRAMIENTAS_LOCALES))
+
+    @mcp.custom_route("/health", methods=["GET"])
+    async def salud(_request):  # noqa: ANN001
+        return JSONResponse({"estado": "ok", "modo": "alojado"})
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--http", action="store_true", help="Sirve por HTTP (conector remoto) en lugar de stdio")
     p.add_argument("--host", default=os.getenv("HOST", "127.0.0.1"))
     p.add_argument("--port", type=int, default=int(os.getenv("PORT", "8000")))
     a = p.parse_args()
-    if a.http:
+    if alojado.es_modo_alojado() and not a.http:
+        p.error("DATOS_CO_MODO=alojado solo aplica con --http.")
+    if a.http and alojado.es_modo_alojado():
+        from starlette.middleware import Middleware
+
+        configurar_alojado()
+        hosts = [h.strip() for h in os.getenv("DATOS_CO_HOSTS_PERMITIDOS", "").split(",") if h.strip()]
+        mcp.run(
+            transport="http", host=a.host, port=a.port, show_banner=False, log_level="warning",
+            stateless_http=True, middleware=[Middleware(alojado.LimitePorIP)],
+            allowed_hosts=hosts or None,
+            uvicorn_config={"access_log": False},  # no se registran las peticiones
+        )
+    elif a.http:
         mcp.run(transport="http", host=a.host, port=a.port)
     else:
         mcp.run()
