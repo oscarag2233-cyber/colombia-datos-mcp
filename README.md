@@ -8,11 +8,11 @@ Borrador técnico sujeto a revisión del abogado responsable. Arquitectura y alc
 
 | Herramienta | Fuente | Estado |
 |---|---|---|
-| `secop_buscar_contratos` | SECOP II, datos.gov.co | Columnas verificadas; filtros por probar en vivo |
+| `secop_buscar_contratos` | SECOP II, datos.gov.co | Probado en vivo el 2026-11-30 (texto, fechas, orden); omite documentos de personas naturales |
 | `secop_buscar_procesos` | SECOP II, datos.gov.co | Ídem |
 | `secop_describir_dataset` | Metadatos de datos.gov.co (acepta cualquier ID Socrata) | Para validar columnas |
-| `datos_gov_catalogo` | Catálogo de datos.gov.co (alias `sic`, `superfinanciera`, `supersalud`) | Por probar en vivo |
-| `datos_gov_consultar` | Cualquier conjunto de datos.gov.co por ID (`xxxx-xxxx`) | Por probar en vivo |
+| `datos_gov_catalogo` | Catálogo de datos.gov.co (alias `sic`, `superfinanciera`, `supersalud`) | Probado en vivo el 2026-11-30; prioriza lo que publica la entidad |
+| `datos_gov_consultar` | Cualquier conjunto de datos.gov.co por ID (`xxxx-xxxx`) | Probado en vivo el 2026-11-30 (`select`, `where`, `orden`) |
 | `sanciones_ofac_cribar` | OFAC (SDN y alias) | Probado con datos sintéticos |
 | `empresas_buscar` | Extracto abierto RUES (`c82u-588k`) | Columnas verificadas; consulta por probar en vivo |
 | `procesos_consultar_radicado` | Rama Judicial | Listo (endpoint verificado el 2026-10-29) |

@@ -38,10 +38,16 @@ async def secop_buscar_contratos(
     hasta: str = "",
     limite: int = 20,
     pagina: int = 1,
+    campos_completos: bool = False,
+    incluir_sin_firma: bool = False,
 ) -> dict:
-    """Busca contratos estatales en SECOP II (datos.gov.co). Fechas en AAAA-MM-DD."""
+    """Busca contratos estatales en SECOP II (datos.gov.co), los más recientes primero. Fechas en AAAA-MM-DD.
+    Respuesta resumida por defecto; omite documentos de personas naturales."""
     try:
-        return await secop.buscar_contratos(texto, documento_proveedor, nit_entidad, departamento, desde, hasta, limite, pagina)
+        return await secop.buscar_contratos(
+            texto, documento_proveedor, nit_entidad, departamento, desde, hasta, limite, pagina,
+            campos_completos=campos_completos, incluir_sin_firma=incluir_sin_firma,
+        )
     except Exception as e:  # noqa: BLE001
         return error("SECOP II", str(e), hint="Ejecute secop_describir_dataset y valide los nombres de columna.")
 
@@ -65,10 +71,13 @@ async def secop_describir_dataset(dataset: str = "secop2_contratos") -> dict:
 
 
 @mcp.tool(annotations=RO)
-async def datos_gov_catalogo(entidad: str = "", texto: str = "", limite: int = 10, pagina: int = 1) -> dict:
-    """Busca conjuntos de datos abiertos en datos.gov.co por entidad (alias: sic, superfinanciera, supersalud) o texto."""
+async def datos_gov_catalogo(
+    entidad: str = "", texto: str = "", limite: int = 10, pagina: int = 1, solo_coincidentes: bool = False
+) -> dict:
+    """Busca conjuntos de datos abiertos en datos.gov.co por entidad (alias: sic, superfinanciera, supersalud) o texto.
+    Prioriza los conjuntos cuyo propietario es la entidad; solo_coincidentes=true descarta los demás."""
     try:
-        return await datos_abiertos.catalogo_buscar(entidad, texto, limite, pagina)
+        return await datos_abiertos.catalogo_buscar(entidad, texto, limite, pagina, solo_coincidentes)
     except Exception as e:  # noqa: BLE001
         return error("datos.gov.co (catálogo)", str(e), hint="El catálogo puede estar fuera de línea o haber cambiado.")
 
