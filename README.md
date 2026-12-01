@@ -22,7 +22,17 @@ Borrador técnico sujeto a revisión del abogado responsable. Arquitectura y alc
 
 Todas son de solo lectura. Los procesos de las Superintendencias de Industria y Comercio, Financiera y de Salud tienen alcance parcial; ver [docs/SUPERINTENDENCIAS.md](docs/SUPERINTENDENCIAS.md).
 
-## Instalación
+## Instalación en un clic (Claude Desktop)
+
+No requiere terminal.
+
+1. Descargue [colombia-datos-mcp.mcpb](https://github.com/oscarag2233-cyber/colombia-datos-mcp/releases/latest/download/colombia-datos-mcp.mcpb).
+2. Haga doble clic sobre el archivo, o arrástrelo a Claude Desktop > Configuración > Extensiones.
+3. Pulse **Instalar**. La primera vez puede tardar unos segundos mientras se preparan las dependencias.
+
+Verificado en macOS; sin probar en Windows. Las consultas salen directamente de su equipo hacia las fuentes públicas. Los datos locales (índice y caché) se guardan en `~/.colombia-datos-mcp`. Otros asistentes (Claude web, ChatGPT, Gemini) no se instalan con este archivo; ver «Uso con asistentes de IA».
+
+## Instalación para desarrolladores
 
 ```bash
 git clone https://github.com/oscarag2233-cyber/colombia-datos-mcp.git && cd colombia-datos-mcp
