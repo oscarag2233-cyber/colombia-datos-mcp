@@ -20,7 +20,7 @@ import httpx
 from rapidfuzz import fuzz
 
 from .. import config
-from ..envelope import envelope
+from ..envelope import envelope, error
 
 SDN_COLS = ["ent_num", "name", "type", "program", "title", "call_sign", "vess_type", "tonnage", "grt", "vess_flag", "vess_owner", "remarks"]
 ALT_COLS = ["ent_num", "alt_num", "alt_type", "alt_name", "alt_remarks"]
@@ -100,6 +100,8 @@ def cribar(nombre: str, sdn: list[dict], alt: list[dict], umbral: int = 85, limi
 
 
 async def screen(nombre: str, umbral: int = 85, limite: int = 10) -> dict:
+    if not nombre.strip() or len(nombre) > 200:
+        return error("OFAC", "El nombre debe tener entre 1 y 200 caracteres.")
     sdn = parse_sdn(await _descargar(config.OFAC_SDN_URL, "sdn"))
     try:
         alt = parse_alt(await _descargar(config.OFAC_ALT_URL, "alt"))

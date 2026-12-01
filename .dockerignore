@@ -1,0 +1,12 @@
+.git
+.venv
+.venv.nosync
+__pycache__
+.pytest_cache
+tests
+docs
+scripts
+data
+dist
+*.mcpb
+.env
